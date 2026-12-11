@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API Response Explainer: what happened and what to check next</title>
+  <meta name="description" content="Paste an API response and get a plain-English explanation: what happened, why the request may have failed, what to check next, and what the headers and fields mean. Runs entirely in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jesut0ni.github.io/api-response-explainer/">
+  <meta property="og:title" content="API Response Explainer">
+  <meta property="og:description" content="Paste an API response and find out what happened, why it failed and what to check next. Free, and nothing leaves your browser.">
+  <meta property="og:image" content="https://jesut0ni.github.io/api-response-explainer/docs/screenshot.png">
+  <meta property="og:image:alt" content="API Response Explainer explaining a 401 Unauthorized response">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f6feb'/><text x='16' y='23' font-family='Georgia,serif' font-size='19' font-weight='700' fill='white' text-anchor='middle'>?</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>API Response Explainer</h1>
+      <p class="tagline">Paste an API response. Find out what happened, why it failed and what to check next.</p>
+    </div>
+    <p class="privacy" title="There is no server. Your response is never uploaded or saved.">🔒 Runs in your browser. Nothing is uploaded.</p>
+  </header>
+
+  <main>
+    <div class="tabs mode" role="tablist" aria-label="Mode">
+      <button type="button" role="tab" id="tab-explain" aria-controls="panel-explain" aria-selected="true">Explain a response</button>
+      <button type="button" role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false">Compare working vs failing</button>
+    </div>
+
+    <div class="layout">
+      <section class="inputs">
+        <label class="field">
+          <span>Request <em>(optional, helps recognise the API)</em></span>
+          <input id="request" type="text" placeholder="e.g. POST https://api.paystack.co/transaction/initialize" spellcheck="false" autocomplete="off">
+        </label>
+
+        <div id="panel-explain" role="tabpanel" aria-labelledby="tab-explain">
+          <div class="pane">
+            <div class="pane-head">
+              <label for="response">Response</label>
+              <div class="pane-actions">
+                <button type="button" data-file="response">Open file</button>
+                <button type="button" data-clear="response">Clear</button>
+              </div>
+            </div>
+            <textarea id="response" spellcheck="false" autocomplete="off" placeholder="Paste the body, or the full response with status and headers.&#10;&#10;Tip: curl -i https://… prints everything this tool can explain.&#10;curl -v output works too."></textarea>
+          </div>
+          <div class="examples">
+            <span>Try an example:</span>
+            <div id="exampleList" class="chips"></div>
+          </div>
+        </div>
+
+        <div id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" hidden>
+          <div class="pane">
+            <div class="pane-head">
+              <label for="working">Working response</label>
+              <div class="pane-actions">
+                <button type="button" data-file="working">Open file</button>
+                <button type="button" data-clear="working">Clear</button>
+              </div>
+            </div>
+            <textarea id="working" class="short" spellcheck="false" autocomplete="off" placeholder="A response from when it worked"></textarea>
+          </div>
+          <div class="pane">
+            <div class="pane-head">
+              <label for="failing">Failing response</label>
+              <div class="pane-actions">
+                <button type="button" data-file="failing">Open file</button>
+                <button type="button" data-clear="failing">Clear</button>
+              </div>
+            </div>
+            <textarea id="failing" class="short" spellcheck="false" autocomplete="off" placeholder="A response from when it broke"></textarea>
+          </div>
+          <div class="examples">
+            <button type="button" id="compareExample" class="chip-btn">Load example: same API, before and after a deploy</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="report" aria-live="polite">
+        <div class="report-head">
+          <h2 class="visually-hidden">Explanation</h2>
+          <button type="button" id="copyMd" hidden>Copy as Markdown</button>
+        </div>
+        <div id="output"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p>Explanations come from built-in rules about HTTP and common APIs (Paystack, Flutterwave, Stripe, GitHub, Google, Slack, GraphQL, OAuth and more). No AI, no server.
+      · Part of a series with <a href="https://jesut0ni.github.io/json-diff/">JSON Diff</a>
+      · <a href="https://github.com/Jesut0ni/api-response-explainer">Source on GitHub</a></p>
+  </footer>
+
+  <input type="file" id="fileInput" accept=".json,.txt,.http,application/json,text/plain" hidden>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "api-response-explainer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Paste an API response and find out what happened, why it failed and what to check next.",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/explain.test.js"
+  },
+  "license": "MIT"
+}
