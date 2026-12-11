@@ -4,6 +4,8 @@ Paste an API response and find out what happened, why the request may have faile
 
 **[Try it live →](https://jesut0ni.github.io/api-response-explainer/)**
 
+![API Response Explainer explaining a 401 from Paystack: the verdict, the reason, and a checklist of what to check next](docs/screenshot.png)
+
 [![CI](https://github.com/Jesut0ni/api-response-explainer/actions/workflows/ci.yml/badge.svg)](https://github.com/Jesut0ni/api-response-explainer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
