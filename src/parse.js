@@ -116,10 +116,8 @@ export function parseRequestLine(text) {
   return null;
 }
 
+// Host name from a URL, without relying on the URL class (not every JS runtime has it).
 export function hostOf(url) {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
+  const m = String(url ?? '').match(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?(\[[^\]]+\]|[^:/?#]+)/i);
+  return m ? m[1].toLowerCase() : null;
 }

@@ -37,21 +37,22 @@ export function explain(text, { request = null, now = Date.now() } = {}) {
   const said = error?.message ? `The API says: "${error.message}".` : '';
   if (code === null) {
     r.verdict = error
-      ? { tone: 'error', headline: 'The response says the request failed', summary: uniq([error.explain, said]).join(' ') }
-      : { tone: 'info', headline: 'No error found in this response', summary: 'No status line was included, so this is based on the body alone. Paste the full response (for example, the output of curl -i) to get the status code and headers explained too.' };
+      ? { tone: 'error', headline: 'The response says the request failed', short: 'The response says the request failed', summary: uniq([error.explain, said]).join(' ') }
+      : { tone: 'info', headline: 'No error found in this response', short: 'No error found in this response', summary: uniq([r.apiMessage ? `The API says: "${r.apiMessage}".` : null, 'No status line was included, so this is based on the body alone. Paste the full response (for example, the output of curl -i) to get the status code and headers explained too.']).join(' ') };
   } else if (hidden) {
     r.verdict = { tone: 'error', headline: `The request failed, even though the status is ${code} ${status?.name || ''}`.trim(),
-      summary: uniq([`The HTTP status says success, but the body says it failed. ${error.format} APIs do this, so always check the body, not just the status code.`, error.explain, said]).join(' ') };
+      short: 'It failed, even though the status says success',
+      summary: uniq(['The HTTP status says success, but the body says it failed. Some APIs report errors this way, so always check the body, not just the status code.', error.explain, said]).join(' ') };
   } else if (code >= 500) {
-    r.verdict = { tone: 'error', headline: `The server failed: ${code} ${status.name}`, summary: uniq([status.meaning, error?.explain, said]).join(' ') };
+    r.verdict = { tone: 'error', headline: `The server failed: ${code} ${status.name}`, short: 'The server failed', summary: uniq([status.meaning, error?.explain, said]).join(' ') };
   } else if (code >= 400) {
-    r.verdict = { tone: 'error', headline: `The request was rejected: ${code} ${status.name}`, summary: uniq([status.meaning, error?.explain, said]).join(' ') };
+    r.verdict = { tone: 'error', headline: `The request was rejected: ${code} ${status.name}`, short: 'The request was rejected', summary: uniq([status.meaning, error?.explain, said]).join(' ') };
   } else if (code >= 300) {
-    r.verdict = { tone: 'warn', headline: `Redirected: ${code} ${status.name}`, summary: status.meaning };
+    r.verdict = { tone: 'warn', headline: `Redirected: ${code} ${status.name}`, short: 'You were redirected', summary: status.meaning };
   } else if (status) {
-    r.verdict = { tone: 'success', headline: `It worked: ${code} ${status.name}`, summary: uniq([status.meaning, r.apiMessage ? `The API says: "${r.apiMessage}".` : null]).join(' ') };
+    r.verdict = { tone: 'success', headline: `It worked: ${code} ${status.name}`, short: 'It worked', summary: uniq([status.meaning, r.apiMessage ? `The API says: "${r.apiMessage}".` : null]).join(' ') };
   } else {
-    r.verdict = { tone: 'info', headline: `Status ${code}`, summary: 'This is not a standard HTTP status code.' };
+    r.verdict = { tone: 'info', headline: `Status ${code}`, short: 'An unrecognised status code', summary: 'This is not a standard HTTP status code.' };
   }
 
   // ---------- causes and checks
@@ -75,6 +76,15 @@ export function explain(text, { request = null, now = Date.now() } = {}) {
     r.causes.unshift('Your rate limit is used up (remaining: 0). This is likely the real reason, whatever the status code says.');
   }
 
+  // Unknown error codes still deserve a starting point.
+  if (failed && !r.checks.length) {
+    r.checks.push(
+      error?.message ? `Read the API's message closely: "${error.message}". It usually names the exact field or value that is wrong.` : 'Look for an error or message field in the body. It usually names the problem.',
+      'Check the request against the API documentation: the URL, method, headers and every field in the body.',
+      'Try the same request with known-good test data from the documentation, to tell a data problem from a code problem.',
+    );
+  }
+
   if (failed && fields.flags.testMode !== null && fields.flags.testMode !== undefined) {
     r.checks.push(`This was created in ${fields.flags.testMode ? 'test' : 'live'} mode. Make sure every call uses keys for the same mode.`);
   }
@@ -84,7 +94,7 @@ export function explain(text, { request = null, now = Date.now() } = {}) {
     else r.notes.push({ tone: 'info', text: 'The body is not JSON, so field explanations are not available.' });
   }
   if (fields.flags.secret) r.notes.push({ tone: 'error', text: 'This response contains a secret key or token. Remove it before you share this response anywhere.' });
-  if (fields.flags.personal) r.notes.push({ tone: 'warn', text: 'This response contains personal data, such as emails or phone numbers. Redact it before sharing.' });
+  if (fields.flags.personal) r.notes.push({ tone: 'warn', text: 'This response contains personal data, such as names, emails, phone numbers, account numbers or ID numbers (like a BVN). Redact it before sharing.' });
 
   if (failed && status && RETRY_TEXT[status.retry]) r.retry = RETRY_TEXT[status.retry];
   else if (hidden) r.retry = RETRY_TEXT.no;
@@ -128,6 +138,7 @@ export function compare(workingText, failingText, opts = {}) {
   }
   const ct = result.headers.find((h) => h.name === 'content-type');
   if (ct) result.hints.unshift(`The content type changed from ${ct.before || 'nothing'} to ${ct.after || 'nothing'}. The failing response may not have come from the API at all.`);
+  if (bad.error?.message) result.hints.unshift(`The failing response says: "${bad.error.message}". This is most likely the real reason.`);
   if (result.status && bs >= 400) result.hints.unshift(`The status changed from ${gs ?? 'unknown'} to ${bs}. See the explanation of the failing response below.`);
   return result;
 }

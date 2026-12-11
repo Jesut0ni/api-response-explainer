@@ -192,6 +192,7 @@ export function explainFields(json, { host = null, now = Date.now() } = {}) {
         }
         if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(value)) flags.personal = true;
         if (/^\+\d{8,15}$/.test(value) || /phone|mobile|msisdn/.test(k)) flags.personal = true;
+        if (/^(bvn|nin|ssn|tin|dob|date_of_birth|birth_?date|account_?number|acct_?no|iban|passport(_number)?|national_id)$/.test(k)) flags.personal = true;
       }
 
       if (typeof value === 'number' && /(^|_)(amount|total|price|fee|fees|balance|subtotal|cost|charge|requested_amount|amount_paid|amount_due)$/.test(k) && cur) {

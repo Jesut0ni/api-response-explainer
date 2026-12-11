@@ -39,7 +39,7 @@ Paste the body, or the full response with its status line and headers (`curl -i`
 | Area | Covered |
 |---|---|
 | HTTP status codes | All standard codes, plus nginx `499` and Cloudflare `520`–`524` |
-| Error formats | Stripe, Google APIs, RFC 9457 Problem Details, JSON:API, GraphQL, OAuth 2.0, Slack, GitHub, Paystack-style (`status` + `message`), Flutterwave-style (`status: "error"`), Rails/Laravel/Django field errors, FastAPI validation errors, and generic `error` / `message` bodies |
+| Error formats | Stripe, Google APIs, RFC 9457 Problem Details, JSON:API, GraphQL, OAuth 2.0, Slack, GitHub, the status + message formats Paystack and Flutterwave use (`"status": false` or `"status": "error"`, plus `message`), whichever API sends them, Rails/Laravel/Django field errors, FastAPI validation errors, and generic `error` / `message` bodies |
 | Headers | Rate limit headers (`x-ratelimit-*`, `ratelimit-*`), `Retry-After`, `WWW-Authenticate`, `Location`, `Content-Type`, `Deprecation`, `Sunset`, `Allow`, CORS, `Set-Cookie`, request ID headers, and proxy or CDN `Server` headers |
 | Fields | ISO dates, Unix timestamps, amounts and currencies, JWTs, secret keys, pagination, status values, test or live mode, request IDs, next-step URLs, ID prefixes |
 | Non-JSON bodies | HTML error pages from nginx, Cloudflare, Apache, AWS and Vercel |

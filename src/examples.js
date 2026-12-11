@@ -7,6 +7,7 @@ const httpDate = (d) => d.toUTCString();
 export const EXAMPLES = [
   {
     id: 'paystack-key',
+    status: 401,
     label: 'Invalid API key',
     request: 'POST https://api.paystack.co/transaction/initialize',
     response: () => `HTTP/2 401
@@ -21,7 +22,8 @@ x-request-id: 4f1c2b9e-7a3d-4e55-9c1a-2d8b6f0e3a71
   },
   {
     id: 'graphql-200',
-    label: '200 OK, but it failed',
+    status: 200,
+    label: 'OK, but it failed',
     request: 'POST https://api.example.com/graphql',
     response: () => `HTTP/1.1 200 OK
 Content-Type: application/json
@@ -39,6 +41,7 @@ Content-Type: application/json
   },
   {
     id: 'github-rate',
+    status: 403,
     label: 'Rate limited',
     request: 'GET https://api.github.com/repos/octocat/hello-world/issues',
     response: () => `HTTP/2 403
@@ -56,6 +59,7 @@ x-github-request-id: C2B4:3F1A:9D2E11:A1B0C4:675A1F20
   },
   {
     id: 'stripe-declined',
+    status: 402,
     label: 'Card declined',
     request: 'POST https://api.stripe.com/v1/payment_intents',
     response: () => `HTTP/1.1 402 Payment Required
@@ -74,6 +78,7 @@ Request-Id: req_8fK2mQ1xZ3aB
   },
   {
     id: 'validation',
+    status: 422,
     label: 'Validation errors',
     request: 'POST https://api.example.com/v1/customers',
     response: () => `HTTP/1.1 422 Unprocessable Content
@@ -89,6 +94,7 @@ Content-Type: application/json
   },
   {
     id: 'oauth',
+    status: 400,
     label: 'Expired login code',
     request: 'POST https://auth.example.com/oauth/token',
     response: () => `HTTP/1.1 400 Bad Request
@@ -102,6 +108,7 @@ Cache-Control: no-store
   },
   {
     id: 'html-502',
+    status: 502,
     label: '502 error page',
     request: 'GET https://api.example.com/v1/reports/monthly',
     response: () => `HTTP/1.1 502 Bad Gateway
@@ -119,6 +126,7 @@ Content-Length: 157
   },
   {
     id: 'paystack-ok',
+    status: 200,
     label: 'Successful payment',
     request: 'GET https://api.paystack.co/transaction/verify/ord_8f2k1',
     response: () => {

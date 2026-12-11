@@ -1,6 +1,6 @@
 // Run with:  node tests/explain.test.js
 // No Node on macOS? See README for running these with the built-in JavaScriptCore.
-import { parseResponse, parseRequestLine } from '../src/parse.js';
+import { parseResponse, parseRequestLine, hostOf } from '../src/parse.js';
 import { explain, compare } from '../src/explain.js';
 import { statusInfo } from '../src/knowledge/status.js';
 import { parseReset, parseRetryAfter, explainHeaders } from '../src/knowledge/headers.js';
@@ -64,6 +64,12 @@ test('curl -v output: request, last response, body', () => {
 test('invalid JSON body is kept as text', () => {
   const p = parseResponse('HTTP/1.1 200 OK\n\n{"a":');
   ok(p.json === undefined && p.jsonError, 'expected a JSON error');
+});
+
+test('host names are read from URLs', () => {
+  eq(hostOf('https://API.withmono.com/v3/x?y=1'), 'api.withmono.com');
+  eq(hostOf('http://user:pw@localhost:8080/a'), 'localhost');
+  eq(hostOf('/relative/path'), null);
 });
 
 test('request line parsing', () => {
@@ -245,6 +251,25 @@ test('compare: working vs failing finds type change, null customer and deprecati
   eq(c.body.map((x) => [x.type, x.path]), [['type_changed', '$.data.total'], ['type_changed', '$.data.customer']]);
   eq(c.headers.map((h) => h.name), ['deprecation']);
   ok(c.hints.some((h) => /changed type/.test(h)), c.hints.join(' | '));
+});
+
+test('compare: the failing response\'s own message comes first', () => {
+  const c = compare('{"status":"successful","message":"Lookup successful","data":{"name":"x"}}',
+    '{"status":"failed","message":"Invalid account number provided"}');
+  ok(/^The failing response says: "Invalid account number provided"/.test(c.hints[0]), c.hints.join(' | '));
+  eq(c.body.map((x) => [x.type, x.path]), [['changed', '$.status'], ['changed', '$.message'], ['removed', '$.data']]);
+});
+
+test('Mono-style failure: honest label, fallback checks, personal data warning', () => {
+  const body = '{"status":"failed","timestamp":"2026-12-11T13:52:14.637Z","message":"Invalid account number provided"}';
+  const r = explain(body);
+  eq(r.error.format, 'Status + message');
+  eq(explain(body, { request: 'POST https://api.withmono.com/v3/lookup/account-number' }).error.format, 'Mono');
+  eq(explain('{"status":"error","message":"x"}').error.format, 'Status + message (the format Flutterwave uses)');
+  ok(r.checks.length === 3 && /Invalid account number provided/.test(r.checks[0]), r.checks.join(' | '));
+  const ok2 = explain('{"status":"successful","message":"Lookup successful","data":{"bvn":"22000000058","account_number":"2050102826"}}');
+  eq(ok2.verdict.tone, 'info');
+  ok(ok2.notes.some((n) => /personal data/.test(n.text)), 'expected personal data note');
 });
 
 test('markdown report', () => {

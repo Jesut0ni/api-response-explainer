@@ -109,7 +109,7 @@ const GOOGLE_STATUS = {
 function google(j, host) {
   const e = j.error;
   if (!isObj(e) || typeof e.code !== 'number' || !(str(e.status) && /^[A-Z_]+$/.test(e.status))) return null;
-  const r = base(host?.endsWith('googleapis.com') ? 'Google API' : 'Google-style API error', {
+  const r = base(host?.endsWith('googleapis.com') ? 'Google API' : 'Code + status (the format Google APIs use)', {
     message: str(e.message), code: e.status,
   });
   r.explain = GOOGLE_STATUS[e.status] || null;
@@ -232,7 +232,7 @@ const SLACK = {
 
 function slack(j, host) {
   if (j.ok !== false || !str(j.error)) return null;
-  const r = base(host?.endsWith('slack.com') ? 'Slack' : 'ok/error format (Slack-style)', { code: j.error, explain: SLACK[j.error] || null });
+  const r = base(host?.endsWith('slack.com') ? 'Slack' : 'ok + error (the format Slack uses)', { code: j.error, explain: SLACK[j.error] || null });
   if (str(j.needed)) r.details = [{ label: 'Scope needed', value: j.needed }];
   r.causes.push('This style of API often answers with HTTP 200 even when the call fails. "ok": false is what counts.');
   return r;
@@ -270,8 +270,8 @@ function github(j, host) {
 function paystackStyle(j, host) {
   if (typeof j.status !== 'boolean' || !str(j.message)) return null;
   const isPaystack = host?.endsWith('paystack.co');
-  if (j.status !== false) return { failed: false, format: isPaystack ? 'Paystack' : 'status/message format', message: j.message };
-  const r = base(isPaystack ? 'Paystack' : 'status/message format (Paystack-style)', {
+  if (j.status !== false) return { failed: false, format: isPaystack ? 'Paystack' : 'Status + message (the format Paystack uses)', message: j.message };
+  const r = base(isPaystack ? 'Paystack' : 'Status + message (the format Paystack uses)', {
     message: j.message, code: str(j.code), type: str(j.type),
   });
   if (isObj(j.meta) && str(j.meta.nextStep)) r.checks.push(j.meta.nextStep);
@@ -294,10 +294,13 @@ function paystackStyle(j, host) {
 // ---------------------------------------------------------------- "status": "error" APIs (Flutterwave and others)
 
 function flutterwaveStyle(j, host) {
-  if (!['error', 'success', 'failed', 'fail'].includes(String(j.status).toLowerCase()) || !str(j.message)) return null;
-  const isFlw = host?.endsWith('flutterwave.com');
-  if (String(j.status).toLowerCase() === 'success') return { failed: false, format: isFlw ? 'Flutterwave' : 'status/message format', message: j.message };
-  const r = base(isFlw ? 'Flutterwave' : 'status/message format (Flutterwave-style)', { message: j.message });
+  if (!['error', 'success', 'successful', 'failed', 'fail'].includes(String(j.status).toLowerCase()) || !str(j.message)) return null;
+  const st = String(j.status).toLowerCase();
+  // Name the API when the request address says which one it is; otherwise describe the shape.
+  const known = host?.endsWith('flutterwave.com') ? 'Flutterwave' : host?.endsWith('withmono.com') ? 'Mono' : null;
+  const label = known || (st === 'error' || st === 'success' ? 'Status + message (the format Flutterwave uses)' : 'Status + message');
+  if (st === 'success' || st === 'successful') return { failed: false, format: label, message: j.message };
+  const r = base(label, { message: j.message });
   const m = j.message.toLowerCase();
   if (m.includes('invalid authorization key') || m.includes('invalid secret key')) {
     r.explain = 'The secret key in your Authorization header was not accepted.';

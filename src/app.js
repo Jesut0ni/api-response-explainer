@@ -31,44 +31,65 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-const ICON = { error: '✕', warn: '!', success: '✓', info: 'i' };
 const clip = (s, n = 160) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+const show = (v) => JSON.stringify(v);
 
 // Links only to http(s) addresses, so a crafted response can't produce a javascript: link.
 function link(url, text = url) {
   return /^https?:\/\//i.test(url) ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text) : text;
 }
 
-// ---------- report pieces
+// A report section that can be folded away. Open by default.
+function section(title, count, ...content) {
+  return h('details', { class: 'sec', open: true },
+    h('summary', {}, h('span', { class: 'sec-title' }, title), count != null && h('span', { class: 'count' }, count)),
+    h('div', { class: 'sec-body' }, content));
+}
+
+// ---------- verdict
+
+function bodyKind(p) {
+  if (!p.body) return 'no body';
+  if (p.json !== undefined) return Array.isArray(p.json) ? 'JSON list' : 'JSON body';
+  return /<html|<!doctype/i.test(p.body) ? 'HTML page' : 'text body';
+}
 
 function verdictBlock(r) {
   const v = r.verdict;
+  const p = r.parsed;
+  const code = p.status;
+  const pill = code === null ? 'Body only' : `${code} ${r.status?.name || ''}`.trim();
+  const meta = [
+    { body: 'Body only', http: 'Full response', 'curl-verbose': 'curl -v output' }[p.format],
+    `${p.headers.length} header${p.headers.length === 1 ? '' : 's'}`,
+    bodyKind(p),
+    r.error?.format || (r.html?.source ? `${r.html.source} error page` : null),
+  ].filter(Boolean);
   return h('div', { class: `verdict ${v.tone}` },
-    h('h3', {}, h('span', { class: 'icon', 'aria-hidden': 'true' }, ICON[v.tone]), v.headline),
-    h('p', {}, v.summary),
+    h('span', { class: `pill ${code === null ? 'neutral' : v.tone}` }, pill),
+    h('h3', {}, v.short || v.headline),
+    h('p', { class: 'summary' }, v.summary),
     r.retry && h('p', { class: 'retry' }, h('strong', {}, 'Retrying: '), r.retry),
-    r.request?.url && h('p', { class: 'req' }, `${r.request.method ? r.request.method + ' ' : ''}${r.request.url}`),
-  );
+    h('p', { class: 'meta' }, meta.join(' · ')),
+    r.request?.url && h('p', { class: 'req' }, `${r.request.method ? r.request.method + ' ' : ''}${r.request.url}`));
 }
 
-function listBlock(title, items) {
-  if (!items.length) return null;
-  return h('div', { class: 'block' }, h('h4', {}, title), h('ul', {}, items.map((c) => h('li', {}, c))));
-}
+// ---------- sections
 
-let checkId = 0;
-function checklistBlock(checks) {
+function checklist(checks) {
   if (!checks.length) return null;
-  return h('div', { class: 'block' },
+  return h('div', { class: 'todo' },
     h('h4', {}, 'What to check next'),
-    h('ol', { class: 'checklist' }, checks.map((c) => {
-      const id = `chk-${++checkId}`;
-      return h('li', {}, h('input', { type: 'checkbox', id }), h('label', { for: id }, c));
-    })));
+    h('ol', { class: 'checklist' }, checks.map((c) => h('li', {},
+      h('label', {}, h('input', { type: 'checkbox' }), h('span', {}, c))))));
 }
 
-function errorBlock(e) {
+function causes(list, title = 'Why it may have failed') {
+  if (!list.length) return null;
+  return section(title, null, h('ul', { class: 'causes' }, list.map((c) => h('li', {}, c))));
+}
+
+function errorSection(e) {
   if (!e) return null;
   const rows = [['Format', e.format]];
   if (e.code) rows.push(['Code', h('code', {}, e.code)]);
@@ -77,100 +98,101 @@ function errorBlock(e) {
   for (const d of e.details || []) rows.push([d.label, h('code', {}, d.value)]);
   if (e.extra) rows.push(['Note', e.extra]);
   if (e.docs) rows.push(['Docs', link(e.docs)]);
-  return h('div', { class: 'block' },
-    h('h4', {}, 'Error details'),
+  return section('Error details', null,
     h('dl', { class: 'details' }, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-    e.fields.length > 0 && h('div', { class: 'items', style: 'margin-top:12px' }, e.fields.map((f) => h('div', { class: 'item' },
-      h('span', { class: 'tag error' }, f.field ? 'Field' : 'Error'),
-      h('div', {}, f.field && h('code', {}, f.field), h('p', {}, f.message || '(no message)'))))),
-  );
+    e.fields.length > 0 && h('div', { class: 'notes' }, e.fields.map((f) =>
+      note(f.field ? f.field : '(general)', f.field ? 'Field error' : 'Error', f.message || '(no message)', 'error'))));
 }
 
-function headersBlock(hd) {
+// A margin note: the line from the response on the left, what it means on the right.
+function note(line, title, text, tone = '') {
+  return h('div', { class: `note-row ${tone}` },
+    h('code', { class: 'line' }, line),
+    h('div', { class: 'gloss' }, h('strong', {}, title), h('span', {}, text)));
+}
+
+function headersSection(hd) {
   if (!hd.notable.length && !hd.other.length) return null;
-  return h('div', { class: 'block' },
-    h('h4', {}, 'Headers'),
-    hd.notable.length > 0 && h('div', { class: 'items' }, hd.notable.map((x) => h('div', { class: 'item' },
-      h('span', { class: `tag ${x.tone || ''}` }, x.title),
-      h('div', {}, h('div', { class: 'where' }, h('code', {}, x.name), h('span', { class: 'val mono' }, clip(x.value, 120))), h('p', {}, x.text))))),
+  return section('Headers', `${hd.notable.length} explained${hd.other.length ? `, ${hd.other.length} other` : ''}`,
+    hd.notable.length > 0 && h('div', { class: 'notes' }, hd.notable.map((x) => note(`${x.name}: ${clip(x.value, 90)}`, x.title, x.text, x.tone))),
     hd.other.length > 0 && h('details', { class: 'more' },
-      h('summary', {}, `${hd.notable.length ? 'Other headers' : 'Headers'} (${hd.other.length})`),
-      h('table', {}, h('tbody', {}, hd.other.map((x) => h('tr', {}, h('td', { class: 'mono' }, x.name), h('td', { class: 'mono' }, clip(x.value, 200))))))),
-  );
+      h('summary', {}, `Show ${hd.other.length} other header${hd.other.length === 1 ? '' : 's'}`),
+      h('div', { class: 'scroll' }, h('table', {}, h('tbody', {}, hd.other.map((x) => h('tr', {}, h('td', {}, x.name), h('td', {}, clip(x.value, 200)))))))));
 }
 
-function fieldsBlock(f) {
+function fieldsSection(f) {
   if (!f.fields.length) return null;
-  return h('div', { class: 'block' },
-    h('h4', {}, 'Fields worth knowing about ', h('span', { class: 'count' }, `(${f.fields.length}${f.truncated ? '+' : ''})`)),
-    h('div', { class: 'items' }, f.fields.map((x) => {
-      const hide = x.title === 'Secret' || x.title === 'Token';
-      return h('div', { class: 'item' },
-        h('span', { class: `tag ${x.tone || ''}` }, x.title),
-        h('div', {},
-          h('div', { class: 'where' }, h('code', {}, x.path), x.value !== undefined && !hide && h('span', { class: 'val mono' }, clip(show(x.value), 80))),
-          h('p', {}, x.text)));
+  return section('Fields', `${f.fields.length}${f.truncated ? '+' : ''} explained`,
+    h('div', { class: 'notes' }, f.fields.map((x) => {
+      const hide = x.title === 'Secret' || x.title === 'Token' || x.value === undefined;
+      return note(hide ? x.path : `${x.path} = ${clip(show(x.value), 60)}`, x.title, x.text, x.tone);
     })));
 }
 
-function notes(r) {
-  return r.notes.map((n) => h('div', { class: `note ${n.tone}` }, n.text));
+function warnings(r) {
+  return r.notes.map((n) => h('div', { class: `warning ${n.tone}` }, n.text));
 }
 
 function reportNodes(r) {
   return [
     verdictBlock(r),
-    ...notes(r),
-    listBlock('Why it may have failed', r.causes),
-    checklistBlock(r.checks),
-    errorBlock(r.error),
-    headersBlock(r.headers),
-    fieldsBlock(r.fields),
+    ...warnings(r),
+    checklist(r.checks),
+    causes(r.causes),
+    errorSection(r.error),
+    headersSection(r.headers),
+    fieldsSection(r.fields),
   ].filter(Boolean);
 }
 
 function emptyState() {
+  const item = (t, d) => h('li', {}, h('strong', {}, t), h('span', {}, d));
   return h('div', { class: 'empty' },
     h('h3', {}, 'Paste a response to get started'),
-    h('p', {}, 'You will get a plain-English explanation of what happened, why it may have failed, what to check next, and what the headers and fields mean.'),
-    h('p', {}, 'Paste just the JSON body, or the full response with its status line and headers for a fuller explanation. ', h('code', {}, 'curl -i'), ' prints all of it.'),
-    h('p', {}, 'Or click one of the examples.'));
+    h('p', {}, 'Paste just the JSON body, or the whole response with its status line and headers. You will get:'),
+    h('ul', { class: 'gets' },
+      item('What happened', 'in one plain sentence, even when the status says 200 but the body says it failed.'),
+      item('What to check next', 'a checklist for this exact error.'),
+      item('What the headers mean', 'rate limits, when to retry, and the request ID for support.'),
+      item('What the fields mean', 'dates, amounts in kobo or cents, tokens and pagination.')),
+    h('p', { class: 'tip' }, 'Tip: ', h('code', {}, 'curl -i <url>'), ' prints the whole response. ', h('code', {}, 'curl -v'), ' output works too.'));
 }
 
-// ---------- compare pieces
+// ---------- compare
 
 function compareNodes(c) {
-  const nodes = [];
-  const anyDiff = c.status || c.headers.length || c.body.length;
-  nodes.push(h('div', { class: `verdict ${anyDiff ? 'warn' : 'info'}` },
-    h('h3', {}, h('span', { class: 'icon', 'aria-hidden': 'true' }, anyDiff ? '!' : 'i'),
-      anyDiff ? 'What is different in the failing response' : 'No meaningful differences found'),
-    h('p', {}, anyDiff
+  const count = (c.status ? 1 : 0) + c.headers.length + c.body.length;
+  const nodes = [h('div', { class: `verdict ${count ? 'warn' : 'info'}` },
+    h('span', { class: `pill ${count ? 'warn' : 'info'}` }, `${count} difference${count === 1 ? '' : 's'}`),
+    h('h3', {}, count ? 'What is different in the failing response' : 'No meaningful differences found'),
+    h('p', { class: 'summary' }, count
       ? 'Timestamps, request IDs and other values that change on every request are ignored. List items are matched by their id.'
-      : 'The two responses are the same apart from timestamps and request IDs, so the problem is probably in what happens after the response arrives, or in the request itself.')));
-  if (c.hints.length) nodes.push(listBlock('Likely causes', c.hints));
+      : 'The two responses are the same apart from timestamps and request IDs, so the problem is probably in the request, or in what your code does after the response arrives.'))];
+
+  if (c.hints.length) nodes.push(h('div', { class: 'todo' }, h('h4', {}, 'Likely causes'), h('ul', { class: 'causes' }, c.hints.map((x) => h('li', {}, x)))));
+
   if (c.status || c.headers.length) {
     const rows = [];
     if (c.status) rows.push(['status', c.status.before ?? '(none)', c.status.after ?? '(none)']);
     for (const x of c.headers) rows.push([x.name, x.before ?? '(none)', x.after ?? '(none)']);
-    nodes.push(h('div', { class: 'block' }, h('h4', {}, 'Status and header differences'),
-      h('table', { class: 'diff' },
+    nodes.push(section('Status and headers', rows.length,
+      h('div', { class: 'scroll' }, h('table', { class: 'diff' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Working'), h('th', {}, 'Failing'))),
-        h('tbody', {}, rows.map(([n, a, b]) => h('tr', {}, h('td', { class: 'mono' }, n), h('td', { class: 'mono' }, clip(String(a), 80)), h('td', { class: 'mono' }, clip(String(b), 80))))))));
+        h('tbody', {}, rows.map(([n, a, b]) => h('tr', {}, h('td', { class: 'path' }, n), h('td', {}, clip(String(a), 80)), h('td', {}, clip(String(b), 80)))))))));
   }
   if (c.body.length) {
     const label = { added: 'Added', removed: 'Missing', changed: 'Changed', type_changed: 'Type changed' };
-    nodes.push(h('div', { class: 'block' }, h('h4', {}, 'Body differences ', h('span', { class: 'count' }, `(${c.body.length})`)),
-      h('table', { class: 'diff' },
+    nodes.push(section('Body', c.body.length,
+      h('div', { class: 'scroll' }, h('table', { class: 'diff' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Change'), h('th', {}, 'Path'), h('th', {}, 'Working'), h('th', {}, 'Failing'))),
         h('tbody', {}, c.body.map((d) => h('tr', {},
-          h('td', {}, h('span', { class: `badge ${d.type}` }, label[d.type])),
-          h('td', { class: 'mono' }, d.path),
-          h('td', { class: 'mono' }, d.before === undefined ? '—' : clip(JSON.stringify(d.before), 60)),
-          h('td', { class: 'mono' }, d.after === undefined ? '—' : clip(JSON.stringify(d.after), 60))))))));
+          h('td', { class: 'kind' }, h('span', { class: `badge ${d.type}` }, label[d.type])),
+          h('td', { class: 'path' }, d.path),
+          h('td', {}, d.before === undefined ? '—' : clip(JSON.stringify(d.before), 60)),
+          h('td', {}, d.after === undefined ? '—' : clip(JSON.stringify(d.after), 60)))))))));
   }
   if (c.bad.verdict) {
-    nodes.push(h('div', { class: 'block' }, h('h4', {}, 'The failing response on its own')));
+    nodes.push(h('div', { class: 'divider' }, 'The failing response on its own'));
     nodes.push(...reportNodes(c.bad));
   }
   return nodes;
@@ -227,7 +249,7 @@ $('#exampleList').append(...EXAMPLES.map((ex) => h('button', {
     run();
     els.output.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   },
-}, ex.label)));
+}, h('span', { class: `sc s${String(ex.status)[0]}` }, ex.status), ex.label)));
 
 $('#compareExample').addEventListener('click', () => {
   els.request.value = COMPARE_EXAMPLE.request;
