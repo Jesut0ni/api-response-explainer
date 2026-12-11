@@ -162,6 +162,13 @@ test('JWTs are decoded and expiry is checked', () => {
   ok(/EXPIRED/.test(r.fields[0].text) && r.flags.secret, r.fields[0].text);
 });
 
+test('JWTs with long, non-English content decode correctly', () => {
+  const utf8b64 = (str) => btoa(unescape(encodeURIComponent(str))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const payload = { name: 'Adéwálé Ọ̀rẹ́ 🚀', scope: 'read '.repeat(200).trim() };
+  const tok = `${utf8b64(JSON.stringify({ alg: 'HS256' }))}.${utf8b64(JSON.stringify(payload))}.sig`;
+  eq(decodeJwt(tok).payload, payload);
+});
+
 test('secret keys are flagged', () => {
   const r = explainFields({ key: 'sk_live_abcdef123' }, { now: NOW });
   eq([r.fields[0].title, r.flags.secret], ['Secret', true]);
