@@ -103,6 +103,10 @@ All the knowledge is plain data in `src/knowledge/`. Adding a new API's error fo
 - **Amounts for unknown APIs are ambiguous.** It can't know whether `4550` means 4,550 or 45.50, so it shows both.
 - **JWTs are decoded, not verified.** The signature isn't checked.
 
+## Read more
+
+[A 200 OK can still mean your request failed. I built an API Response Explainer to read the rest.](https://medium.com/@jesutoniomiye/a-200-ok-can-still-mean-your-request-failed-i-built-an-api-response-explainer-to-read-the-rest-999b4429a82c), the story behind this tool on Medium.
+
 ## License
 
 [MIT](LICENSE)
