@@ -298,4 +298,16 @@ els.copy.addEventListener('click', async () => {
   }
 });
 
+// Webhook Inspector opens a body here as #body=<base64url>. The part after # never reaches a server.
+function readBodyFromLink() {
+  const m = location.hash.match(/^#body=([A-Za-z0-9_-]+)$/);
+  if (!m) return;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    els.response.value = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch { /* not a valid link: start empty */ }
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+readBodyFromLink();
 run();
